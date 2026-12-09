@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
-import { useAutoSync } from "@/lib/sync";
+import { useCloudSync } from "@/lib/cloud";
 
 const NAV = [
   { href: "/", label: "Utang" },
@@ -21,7 +21,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     Promise.resolve(useStore.persist.rehydrate()).then(() => setReady(true));
   }, []);
-  useAutoSync(ready);
+  useCloudSync(ready);
 
   const editing = path.startsWith("/bill/");
   const active = (href: string) => (href === "/" ? path === "/" || path.startsWith("/utang") : path.startsWith(href));

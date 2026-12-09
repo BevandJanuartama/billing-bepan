@@ -3,12 +3,12 @@
 import { useRef, useState } from "react";
 import { tgl } from "@/lib/format";
 import { useStore } from "@/lib/store";
-import { syncNow, useSyncStatus } from "@/lib/sync";
+import { reconcile, resolve, useCloud } from "@/lib/cloud";
 import { Section } from "@/components/ui";
 
 export default function Pengaturan() {
-  const { exportJson, importJson, lastExport, ownerKey, setOwnerKey, links, bills, friends } = useStore();
-  const sync = useSyncStatus();
+  const { exportJson, importJson, lastExport, ownerKey, setOwnerKey, bills, friends } = useStore();
+  const cloud = useCloud();
   const file = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [key, setKey] = useState(ownerKey);
@@ -56,17 +56,43 @@ export default function Pengaturan() {
         )}
       </Section>
 
-      <Section title="Tautan teman">
+      <Section title="Simpan di server">
         <p className="text-sm text-muted">
-          Kunci ini membuktikan bahwa hanya kamu yang boleh mengirim data ke server. Nilainya ada di berkas
-          <span className="num"> .env.local </span> sebagai <span className="num">OWNER_KEY</span>.
+          Semua teman, bill, dan tautan ikut tersimpan di Supabase, jadi bisa dibuka dari HP dan laptop. Aktif setelah
+          kunci pemilik diisi.
+        </p>
+        <p role="status" className={`mt-3 text-sm ${cloud.state === "error" || cloud.state === "conflict" ? "text-bad" : "text-muted"}`}>
+          {!ownerKey && "Belum aktif."}
+          {ownerKey && cloud.state === "syncing" && "Menyinkronkan…"}
+          {ownerKey && cloud.state === "ok" && "Tersimpan di server."}
+          {(cloud.state === "error" || cloud.state === "conflict") && cloud.msg}
+        </p>
+        {cloud.state === "conflict" && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button className="btn btn-ink" onClick={() => confirm("Data di perangkat ini diganti data server. Lanjut?") && resolve("server")}>
+              Pakai data server
+            </button>
+            <button className="btn" onClick={() => confirm("Data di server ditimpa data perangkat ini. Lanjut?") && resolve("local")}>
+              Timpa server
+            </button>
+          </div>
+        )}
+        {ownerKey && cloud.state !== "conflict" && (
+          <button className="btn mt-3" onClick={() => reconcile()}>Sinkronkan sekarang</button>
+        )}
+      </Section>
+
+      <Section title="Kunci pemilik">
+        <p className="text-sm text-muted">
+          Kunci ini membuktikan hanya kamu yang boleh menyimpan data ke server dan memakai scan struk. Nilainya ada di
+          <span className="num"> OWNER_KEY</span> pada pengaturan server.
         </p>
         <form
           className="mt-4 flex gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             setOwnerKey(key);
-            setTimeout(syncNow, 0);
+            setTimeout(reconcile, 0);
           }}
         >
           <input
@@ -80,13 +106,6 @@ export default function Pengaturan() {
           />
           <button className="btn">Simpan</button>
         </form>
-        <p role="status" className={`mt-3 text-sm ${sync.state === "error" ? "text-bad" : "text-muted"}`}>
-          {!ownerKey && "Belum aktif."}
-          {ownerKey && Object.keys(links).length === 0 && "Belum ada tautan dibuat."}
-          {ownerKey && Object.keys(links).length > 0 && sync.state === "syncing" && "Mengirim…"}
-          {sync.state === "ok" && "Tersinkron."}
-          {sync.state === "error" && sync.msg}
-        </p>
       </Section>
     </div>
   );

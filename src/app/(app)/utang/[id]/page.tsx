@@ -7,13 +7,11 @@ import { rp, tgl } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import { debtText } from "@/lib/text";
 import { ME } from "@/lib/types";
-import { CopyBtn, copy, Section } from "@/components/ui";
-import { useState } from "react";
+import { CopyBtn, Section } from "@/components/ui";
 
 export default function Detail() {
   const { id } = useParams<{ id: string }>();
-  const { friends, bills, links, ownerKey, setPaid, makeLink, revokeLink } = useStore();
-  const [copied, setCopied] = useState(false);
+  const { friends, bills, setPaid } = useStore();
   const f = friends.find((x) => x.id === id);
 
   if (!f) {
@@ -42,9 +40,6 @@ export default function Detail() {
     .sort((a, b) => Number(!!a.b.paid[a.key]) - Number(!!b.b.paid[b.key]) || b.b.date.localeCompare(a.b.date));
 
   const bal = friendBalance(bills, id);
-  const link = links[id];
-  const live = link && !link.revoked ? link : null;
-  const url = live ? `${location.origin}/t/${live.token}` : undefined;
   const unpaidOwes = entries.filter((e) => e.dir === "owes" && !e.b.paid[e.key]);
 
   return (
@@ -97,7 +92,6 @@ export default function Detail() {
                   debtText(
                     f.name,
                     unpaidOwes.map((e) => ({ title: e.b.title, date: e.b.date, amount: e.amount, lines: e.lines })),
-                    url,
                   )
                 }
               />
@@ -105,46 +99,6 @@ export default function Detail() {
           </Section>
         )}
 
-        <Section title="Tautan teman">
-          {!ownerKey && (
-            <p className="mb-3 text-sm text-bad">
-              Kunci pemilik belum diisi, jadi tautan belum aktif.{" "}
-              <Link href="/pengaturan" className="underline">Isi di Cadangan</Link>
-            </p>
-          )}
-          {live ? (
-            <div className="space-y-3">
-              <input readOnly aria-label="Tautan" value={url} className="input num text-sm" onFocus={(e) => e.currentTarget.select()} />
-              <div className="flex flex-wrap gap-2">
-                <button
-                  className="btn"
-                  onClick={async () => {
-                    if (await copy(url!)) { setCopied(true); setTimeout(() => setCopied(false), 1800); }
-                  }}
-                >
-                  {copied ? "Tersalin" : "Salin tautan"}
-                </button>
-                <button
-                  className="btn"
-                  onClick={() => confirm("Tautan lama berhenti berlaku. Buat yang baru?") && makeLink(id)}
-                >
-                  Buat ulang
-                </button>
-                <button className="btn btn-quiet" onClick={() => confirm("Cabut tautan ini?") && revokeLink(id)}>
-                  Cabut
-                </button>
-              </div>
-              <p className="text-sm text-muted">{f.name} hanya bisa melihat utang yang belum lunas, tanpa bisa mengubah apa pun.</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <button className="btn" onClick={() => makeLink(id)}>
-                {link?.revoked ? "Buat tautan baru" : "Buat tautan"}
-              </button>
-              {link?.revoked && <p className="text-sm text-muted">Tautan sebelumnya sudah dicabut.</p>}
-            </div>
-          )}
-        </Section>
       </div>
     </div>
   );

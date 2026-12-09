@@ -2,15 +2,19 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { uid, token, today } from "./format";
-import { ME, type Bill, type Friend, type ShareLink } from "./types";
+import { uid, today } from "./format";
+import { ME, type Bill, type Friend } from "./types";
 
 type State = {
   friends: Friend[];
   bills: Bill[];
-  links: Record<string, ShareLink>;
   ownerKey: string;
   lastExport: string | null;
+  rev: string | null; // versi server terakhir yang diketahui perangkat ini
+  dirty: boolean; // ada perubahan lokal yang belum terkirim
+
+  replaceAll: (d: { friends: Friend[]; bills: Bill[] }, rev: string | null) => void;
+  markSynced: (rev: string, stillDirty: boolean) => void;
 
   addFriend: (name: string) => string;
   renameFriend: (id: string, name: string) => void;
@@ -20,8 +24,6 @@ type State = {
   removeBill: (id: string) => void;
   setPaid: (billId: string, participantId: string, paid: boolean) => void;
 
-  makeLink: (friendId: string) => void;
-  revokeLink: (friendId: string) => void;
   setOwnerKey: (k: string) => void;
 
   exportJson: () => string;
@@ -46,12 +48,20 @@ export const blankBill = (): Bill => ({
 
 export const useStore = create<State>()(
   persist(
-    (set, get) => ({
+    (rawSet, get) => {
+      // setiap perubahan data (bukan kunci/ekspor) menandai "belum terkirim ke server"
+      const set: typeof rawSet = (p) =>
+        rawSet((s) => ({ ...(typeof p === "function" ? p(s) : p), dirty: true }));
+      return {
       friends: [],
       bills: [],
-      links: {},
       ownerKey: "",
       lastExport: null,
+      rev: null,
+      dirty: false,
+
+      replaceAll: (d, rev) => rawSet({ friends: d.friends, bills: d.bills, rev, dirty: false }),
+      markSynced: (rev, stillDirty) => rawSet({ rev, dirty: stillDirty }),
 
       addFriend: (name) => {
         const id = uid();
@@ -64,8 +74,7 @@ export const useStore = create<State>()(
         set((s) => {
           const used = s.bills.some((b) => b.participants.includes(id) || b.payerId === id);
           if (used) return s; // UI sudah menolak; jaga saldo tetap utuh
-          const { [id]: _, ...links } = s.links;
-          return { friends: s.friends.filter((f) => f.id !== id), links };
+          return { friends: s.friends.filter((f) => f.id !== id) };
         }),
 
       saveBill: (b) =>
@@ -85,24 +94,22 @@ export const useStore = create<State>()(
           }),
         })),
 
-      makeLink: (fid) => set((s) => ({ links: { ...s.links, [fid]: { token: token(), revoked: false } } })),
-      revokeLink: (fid) =>
-        set((s) => (s.links[fid] ? { links: { ...s.links, [fid]: { ...s.links[fid], revoked: true } } } : s)),
-      setOwnerKey: (k) => set({ ownerKey: k.trim() }),
+      setOwnerKey: (k) => rawSet({ ownerKey: k.trim() }),
 
       exportJson: () => {
-        const { friends, bills, links } = get();
-        set({ lastExport: new Date().toISOString() });
-        return JSON.stringify({ app: "split-bill-pribadi", v: 1, friends, bills, links }, null, 2);
+        const { friends, bills } = get();
+        rawSet({ lastExport: new Date().toISOString() });
+        return JSON.stringify({ app: "split-bill-pribadi", v: 1, friends, bills }, null, 2);
       },
       importJson: (raw) => {
         const d = JSON.parse(raw);
         if (d?.app !== "split-bill-pribadi" || !Array.isArray(d.friends) || !Array.isArray(d.bills)) {
           throw new Error("Berkas bukan cadangan Split Bill Pribadi.");
         }
-        set({ friends: d.friends, bills: d.bills, links: d.links ?? {} });
+        set({ friends: d.friends, bills: d.bills });
       },
-    }),
+    };
+    },
     {
       name: "split-bill-pribadi",
       version: 1,
@@ -110,9 +117,10 @@ export const useStore = create<State>()(
       partialize: (s) => ({
         friends: s.friends,
         bills: s.bills,
-        links: s.links,
         ownerKey: s.ownerKey,
         lastExport: s.lastExport,
+        rev: s.rev,
+        dirty: s.dirty,
       }),
     },
   ),

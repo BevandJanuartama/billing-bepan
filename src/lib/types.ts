@@ -40,4 +40,3 @@ export type BillResult = {
   feeAmounts: { tax: number; service: number; discount: number; shipping: number };
 };
 
-export type ShareLink = { token: string; revoked: boolean };

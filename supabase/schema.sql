@@ -4,29 +4,15 @@
 drop table if exists public.scanned_urls cascade;
 drop table if exists public.candidates cascade;
 
-create table if not exists public.share_links (
-  friend_id   text primary key,
-  name        text not null,
-  token       text not null unique,
-  revoked     boolean not null default false,
+-- Fitur tautan teman dihapus.
+drop table if exists public.share_bills cascade;
+drop table if exists public.share_links cascade;
+
+-- Seluruh data aplikasi (teman, bill, tautan) disimpan sebagai satu dokumen.
+create table if not exists public.app_state (
+  id          text primary key,
+  data        jsonb not null,
   updated_at  timestamptz not null default now()
 );
-
-create table if not exists public.share_bills (
-  friend_id  text not null references public.share_links(friend_id) on delete cascade,
-  bill_id    text not null,
-  title      text not null,
-  bill_date  date not null,
-  amount     integer not null,
-  paid       boolean not null default false,
-  lines      jsonb not null default '[]',
-  primary key (friend_id, bill_id)
-);
-
--- Hanya server (service role) yang boleh baca/tulis. Tanpa policy = anon ditolak.
-alter table public.share_links enable row level security;
-alter table public.share_bills enable row level security;
-
--- Supabase baru tidak memberi hak akses otomatis; beri hanya ke service_role.
-grant usage on schema public to service_role;
-grant select, insert, update, delete on public.share_links, public.share_bills to service_role;
+alter table public.app_state enable row level security;
+grant select, insert, update, delete on public.app_state to service_role;

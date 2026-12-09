@@ -26,7 +26,7 @@ export function BillEditor({ id }: { id: string | null }) {
 
 function Editor({ initial }: { initial?: Bill }) {
   const router = useRouter();
-  const { friends, links, addFriend, saveBill, removeBill } = useStore();
+  const { friends, addFriend, saveBill, removeBill } = useStore();
   const [b, setB] = useState<Bill>(() => initial ?? blankBill());
   const [newName, setNewName] = useState("");
   const set = (p: Partial<Bill>) => setB((x) => ({ ...x, ...p }));
@@ -110,12 +110,7 @@ function Editor({ initial }: { initial?: Bill }) {
 
   const shareText = (pid: string) => {
     const s = result.shares.find((x) => x.id === pid)!;
-    const l = links[pid];
-    return debtText(
-      nameOf(pid),
-      [{ title: b.title || "Bill", date: b.date, amount: s.amount, lines: s.lines }],
-      l && !l.revoked ? `${location.origin}/t/${l.token}` : undefined,
-    );
+    return debtText(nameOf(pid), [{ title: b.title || "Bill", date: b.date, amount: s.amount, lines: s.lines }]);
   };
 
   const summary = (

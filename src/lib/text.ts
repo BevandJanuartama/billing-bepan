@@ -7,7 +7,7 @@ export type DebtEntry = {
   lines: { label: string; amount: number }[];
 };
 
-export function debtText(name: string, entries: DebtEntry[], url?: string): string {
+export function debtText(name: string, entries: DebtEntry[]): string {
   const out: string[] = [`Halo ${name}, ini tagihan patungan yang belum dibayar:`, ""];
   for (const e of entries) {
     out.push(`${e.title} (${tgl(e.date)})`);
@@ -16,6 +16,5 @@ export function debtText(name: string, entries: DebtEntry[], url?: string): stri
   }
   const total = entries.reduce((a, e) => a + e.amount, 0);
   out.push(`Total: ${rp(total)}`);
-  if (url) out.push("", `Rincian terbaru: ${url}`);
   return out.join("\n");
 }
