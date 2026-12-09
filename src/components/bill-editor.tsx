@@ -63,14 +63,12 @@ function Editor({ initial }: { initial?: Bill }) {
   const [cam, setCam] = useState(false);
   const onScan = async (file?: Blob) => {
     if (!file) return;
-    const key = useStore.getState().ownerKey;
-    if (!key) return setScan({ busy: false, err: "Isi kunci pemilik di menu Cadangan dulu." });
     setScan({ busy: true, err: "" });
     try {
       const { image, mime } = await shrink(file);
       const r = await fetch("/api/scan", {
         method: "POST",
-        headers: { "content-type": "application/json", "x-owner-key": key },
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({ image, mime }),
       });
       const j = await r.json().catch(() => ({}));

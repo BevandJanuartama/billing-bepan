@@ -5,13 +5,45 @@ import { tgl } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import { reconcile, resolve, useCloud } from "@/lib/cloud";
 import { Section } from "@/components/ui";
+import jsQR from "jsqr";
+import { validateQris } from "@/lib/qris";
 
 export default function Pengaturan() {
-  const { exportJson, importJson, lastExport, ownerKey, setOwnerKey, bills, friends } = useStore();
+  const { exportJson, importJson, lastExport, bills, friends, qris, setQris } = useStore();
   const cloud = useCloud();
   const file = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
-  const [key, setKey] = useState(ownerKey);
+  const qrFile = useRef<HTMLInputElement>(null);
+  const [qMsg, setQMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const qCheck = qris ? validateQris(qris) : null;
+
+  const saveQris = (raw: string) => {
+    const v = validateQris(raw);
+    if (!v.ok) return setQMsg({ ok: false, t: v.reason });
+    setQris(raw);
+    setQMsg({ ok: true, t: `Tersimpan${v.merchant ? `: ${v.merchant}` : ""}.` });
+  };
+
+  const readQrImage = async (f?: File) => {
+    if (!f) return;
+    try {
+      const bmp = await createImageBitmap(f);
+      const k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(bmp.width * k);
+      c.height = Math.round(bmp.height * k);
+      const g = c.getContext("2d")!;
+      g.drawImage(bmp, 0, 0, c.width, c.height);
+      const img = g.getImageData(0, 0, c.width, c.height);
+      const hit = jsQR(img.data, img.width, img.height, { inversionAttempts: "attemptBoth" });
+      if (!hit) return setQMsg({ ok: false, t: "Kode QR tidak terbaca. Pakai gambar QRIS yang lebih jelas." });
+      saveQris(hit.data);
+    } catch {
+      setQMsg({ ok: false, t: "Gambar tidak bisa dibuka." });
+    } finally {
+      if (qrFile.current) qrFile.current.value = "";
+    }
+  };
 
   const download = () => {
     const blob = new Blob([exportJson()], { type: "application/json" });
@@ -58,13 +90,11 @@ export default function Pengaturan() {
 
       <Section title="Simpan di server">
         <p className="text-sm text-muted">
-          Semua teman, bill, dan tautan ikut tersimpan di Supabase, jadi bisa dibuka dari HP dan laptop. Aktif setelah
-          kunci pemilik diisi.
+          Semua teman dan bill tersimpan di Supabase, jadi bisa dibuka dari HP dan laptop.
         </p>
         <p role="status" className={`mt-3 text-sm ${cloud.state === "error" || cloud.state === "conflict" ? "text-bad" : "text-muted"}`}>
-          {!ownerKey && "Belum aktif."}
-          {ownerKey && cloud.state === "syncing" && "Menyinkronkan…"}
-          {ownerKey && cloud.state === "ok" && "Tersimpan di server."}
+          {cloud.state === "syncing" && "Menyinkronkan…"}
+          {cloud.state === "ok" && "Tersimpan di server."}
           {(cloud.state === "error" || cloud.state === "conflict") && cloud.msg}
         </p>
         {cloud.state === "conflict" && (
@@ -77,35 +107,46 @@ export default function Pengaturan() {
             </button>
           </div>
         )}
-        {ownerKey && cloud.state !== "conflict" && (
+        {cloud.state !== "conflict" && (
           <button className="btn mt-3" onClick={() => reconcile()}>Sinkronkan sekarang</button>
         )}
       </Section>
 
-      <Section title="Kunci pemilik">
+      <Section title="QRIS untuk menagih">
         <p className="text-sm text-muted">
-          Kunci ini membuktikan hanya kamu yang boleh menyimpan data ke server dan memakai scan struk. Nilainya ada di
-          <span className="num"> OWNER_KEY</span> pada pengaturan server.
+          Unggah gambar QRIS statis milikmu (dari aplikasi bank atau e-wallet). Aplikasi mengisi nominal tiap tagihan
+          ke kode itu, jadi teman cukup scan. Disimpan hanya di perangkat ini.
         </p>
-        <form
-          className="mt-4 flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setOwnerKey(key);
-            setTimeout(reconcile, 0);
+        {qCheck?.ok && (
+          <p className="mt-3 text-sm">
+            QRIS aktif{qCheck.merchant ? `: ` : ""}
+            <span className="font-medium">{qCheck.merchant}</span>
+          </p>
+        )}
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button className="btn" onClick={() => qrFile.current?.click()}>
+            {qris ? "Ganti gambar QRIS" : "Unggah gambar QRIS"}
+          </button>
+          {qris && (
+            <button className="btn btn-quiet" onClick={() => { setQris(""); setQMsg(null); }}>
+              Hapus
+            </button>
+          )}
+          <input ref={qrFile} type="file" accept="image/*" hidden onChange={(e) => readQrImage(e.target.files?.[0])} />
+        </div>
+        {qMsg && <p role="status" className={`mt-3 text-sm ${qMsg.ok ? "text-good" : "text-bad"}`}>{qMsg.t}</p>}
+      </Section>
+
+      <Section title="Akun">
+        <button
+          className="btn"
+          onClick={async () => {
+            await fetch("/api/logout", { method: "POST" });
+            location.replace("/login");
           }}
         >
-          <input
-            className="input num"
-            type="password"
-            aria-label="Kunci pemilik"
-            autoComplete="off"
-            placeholder="Kunci pemilik"
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-          />
-          <button className="btn">Simpan</button>
-        </form>
+          Keluar
+        </button>
       </Section>
     </div>
   );

@@ -8,7 +8,7 @@ import { ME, type Bill, type Friend } from "./types";
 type State = {
   friends: Friend[];
   bills: Bill[];
-  ownerKey: string;
+  qris: string; // QRIS statis milik pemilik (hanya di perangkat ini)
   lastExport: string | null;
   rev: string | null; // versi server terakhir yang diketahui perangkat ini
   dirty: boolean; // ada perubahan lokal yang belum terkirim
@@ -24,7 +24,7 @@ type State = {
   removeBill: (id: string) => void;
   setPaid: (billId: string, participantId: string, paid: boolean) => void;
 
-  setOwnerKey: (k: string) => void;
+  setQris: (q: string) => void;
 
   exportJson: () => string;
   importJson: (raw: string) => void;
@@ -55,7 +55,7 @@ export const useStore = create<State>()(
       return {
       friends: [],
       bills: [],
-      ownerKey: "",
+      qris: "",
       lastExport: null,
       rev: null,
       dirty: false,
@@ -94,7 +94,7 @@ export const useStore = create<State>()(
           }),
         })),
 
-      setOwnerKey: (k) => rawSet({ ownerKey: k.trim() }),
+      setQris: (q) => rawSet({ qris: q.trim() }),
 
       exportJson: () => {
         const { friends, bills } = get();
@@ -117,7 +117,7 @@ export const useStore = create<State>()(
       partialize: (s) => ({
         friends: s.friends,
         bills: s.bills,
-        ownerKey: s.ownerKey,
+        qris: s.qris,
         lastExport: s.lastExport,
         rev: s.rev,
         dirty: s.dirty,

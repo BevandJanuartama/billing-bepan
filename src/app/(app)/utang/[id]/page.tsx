@@ -8,10 +8,13 @@ import { useStore } from "@/lib/store";
 import { debtText } from "@/lib/text";
 import { ME } from "@/lib/types";
 import { CopyBtn, Section } from "@/components/ui";
+import { QrisDialog } from "@/components/qris-dialog";
+import { useState } from "react";
 
 export default function Detail() {
   const { id } = useParams<{ id: string }>();
   const { friends, bills, setPaid } = useStore();
+  const [qr, setQr] = useState<{ amount: number; title: string } | null>(null);
   const f = friends.find((x) => x.id === id);
 
   if (!f) {
@@ -68,6 +71,9 @@ export default function Detail() {
                     </div>
                     <div className="flex items-center gap-3">
                       <span className={`num font-semibold ${paid ? "text-muted line-through" : ""}`}>{rp(amount)}</span>
+                      {!paid && dir === "owes" && amount > 0 && (
+                        <button className="btn" onClick={() => setQr({ amount, title: b.title })}>QRIS</button>
+                      )}
                       <button
                         className={`btn ${paid ? "btn-quiet" : ""}`}
                         onClick={() => setPaid(b.id, key, !paid)}
@@ -85,8 +91,15 @@ export default function Detail() {
         {unpaidOwes.length > 0 && (
           <Section title="Tagih">
             <div className="flex flex-wrap gap-2">
+              <button
+                className="btn btn-ink"
+                onClick={() =>
+                  setQr({ amount: unpaidOwes.reduce((a, e) => a + e.amount, 0), title: `Semua utang ${f.name}` })
+                }
+              >
+                QRIS total
+              </button>
               <CopyBtn
-                className="btn-ink"
                 label="Salin teks WhatsApp"
                 text={() =>
                   debtText(
@@ -100,6 +113,7 @@ export default function Detail() {
         )}
 
       </div>
+      {qr && <QrisDialog amount={qr.amount} title={qr.title} onClose={() => setQr(null)} />}
     </div>
   );
 }

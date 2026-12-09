@@ -20,9 +20,10 @@ const isEmpty = () => {
 async function call(method: "GET" | "PUT", body?: object) {
   const r = await fetch("/api/state", {
     method,
-    headers: { "content-type": "application/json", "x-owner-key": useStore.getState().ownerKey },
+    headers: { "content-type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (r.status === 401) location.replace("/login");
   const j = await r.json().catch(() => ({}));
   return { status: r.status, ok: r.ok, j };
 }
@@ -53,7 +54,7 @@ export async function push(force = false) {
 /** Cocokkan data perangkat ini dengan server: tarik, dorong, atau tandai konflik. */
 export async function reconcile() {
   const st = useStore.getState();
-  if (!st.ownerKey || busy) return;
+  if (busy) return;
   busy = true;
   set("syncing");
   try {
@@ -103,7 +104,7 @@ export function useCloudSync(enabled: boolean) {
       clearTimeout(t);
       t = setTimeout(() => {
         const s = useStore.getState();
-        if (!s.ownerKey || useCloud.getState().state === "conflict") return;
+        if (useCloud.getState().state === "conflict") return;
         if (s.dirty) reconcile();
       }, 1200);
     };

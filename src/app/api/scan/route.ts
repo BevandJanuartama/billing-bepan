@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ownerOk } from "@/lib/server";
+import { authed } from "@/lib/session";
 
 export const maxDuration = 60;
 
@@ -45,7 +45,7 @@ const SCHEMA = {
 const err = (m: string, s: number) => NextResponse.json({ error: m }, { status: s });
 
 export async function POST(req: Request) {
-  if (!ownerOk(req.headers.get("x-owner-key"))) return err("Kunci pemilik salah.", 401);
+  if (!(await authed(req.headers.get("cookie")))) return err("Belum login.", 401);
   const key = process.env.GEMINI_API_KEY;
   if (!key) return err("GEMINI_API_KEY belum diisi.", 500);
 
