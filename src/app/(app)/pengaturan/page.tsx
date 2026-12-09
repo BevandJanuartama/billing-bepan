@@ -1,0 +1,93 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { tgl } from "@/lib/format";
+import { useStore } from "@/lib/store";
+import { syncNow, useSyncStatus } from "@/lib/sync";
+import { Section } from "@/components/ui";
+
+export default function Pengaturan() {
+  const { exportJson, importJson, lastExport, ownerKey, setOwnerKey, links, bills, friends } = useStore();
+  const sync = useSyncStatus();
+  const file = useRef<HTMLInputElement>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const [key, setKey] = useState(ownerKey);
+
+  const download = () => {
+    const blob = new Blob([exportJson()], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `split-bill-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const onFile = async (f?: File) => {
+    if (!f) return;
+    try {
+      if (!confirm("Data di perangkat ini akan diganti isi berkas. Lanjut?")) return;
+      importJson(await f.text());
+      setMsg({ ok: true, t: "Data berhasil diimpor." });
+    } catch (e) {
+      setMsg({ ok: false, t: (e as Error).message || "Berkas tidak bisa dibaca." });
+    } finally {
+      if (file.current) file.current.value = "";
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-10">
+      <h1 className="text-3xl font-semibold tracking-tight">Cadangan</h1>
+
+      <Section title="Data di perangkat ini">
+        <p className="text-muted">
+          {friends.length} teman, {bills.length} bill. Semua tersimpan di browser ini; kalau cache terhapus, data hilang.
+        </p>
+        <p className="mt-1 text-sm text-muted">
+          {lastExport ? `Terakhir diekspor ${tgl(lastExport.slice(0, 10))}.` : "Belum pernah diekspor."}
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button className="btn btn-ink" onClick={download}>Ekspor JSON</button>
+          <button className="btn" onClick={() => file.current?.click()}>Impor JSON</button>
+          <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+        </div>
+        {msg && (
+          <p role="status" className={`mt-3 text-sm ${msg.ok ? "text-good" : "text-bad"}`}>{msg.t}</p>
+        )}
+      </Section>
+
+      <Section title="Tautan teman">
+        <p className="text-sm text-muted">
+          Kunci ini membuktikan bahwa hanya kamu yang boleh mengirim data ke server. Nilainya ada di berkas
+          <span className="num"> .env.local </span> sebagai <span className="num">OWNER_KEY</span>.
+        </p>
+        <form
+          className="mt-4 flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setOwnerKey(key);
+            setTimeout(syncNow, 0);
+          }}
+        >
+          <input
+            className="input num"
+            type="password"
+            aria-label="Kunci pemilik"
+            autoComplete="off"
+            placeholder="Kunci pemilik"
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+          />
+          <button className="btn">Simpan</button>
+        </form>
+        <p role="status" className={`mt-3 text-sm ${sync.state === "error" ? "text-bad" : "text-muted"}`}>
+          {!ownerKey && "Belum aktif."}
+          {ownerKey && Object.keys(links).length === 0 && "Belum ada tautan dibuat."}
+          {ownerKey && Object.keys(links).length > 0 && sync.state === "syncing" && "Mengirim…"}
+          {sync.state === "ok" && "Tersinkron."}
+          {sync.state === "error" && sync.msg}
+        </p>
+      </Section>
+    </div>
+  );
+}
